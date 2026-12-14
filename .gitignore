@@ -1,0 +1,6 @@
+/vendor/
+/storage/tmp/
+/storage/fonts/
+/assets/img/signature.png
+.env
+.DS_Store

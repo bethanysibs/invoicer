@@ -1,0 +1,13 @@
+{
+    "name": "bethany/invoicer",
+    "description": "Invoice manager with individual PDF downloads",
+    "require": {
+        "dompdf/dompdf": "2.0.8"
+    },
+    "config": {
+        "platform": {
+            "php": "8.0.28"
+        },
+        "sort-packages": true
+    }
+}

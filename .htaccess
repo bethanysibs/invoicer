@@ -1,0 +1,3 @@
+<FilesMatch "^(config\.php|composer\.json|composer\.lock|schema\.sql|\.env|\.env\.example)$">
+    Require all denied
+</FilesMatch>
