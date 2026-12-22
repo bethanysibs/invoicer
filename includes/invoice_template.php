@@ -31,9 +31,9 @@ function invoice_styles(): string
     line-height: 1.35;
 }
 .inv table { border-collapse: collapse; }
-.inv .sheet { height: 742pt; width: 100%; }
+.inv .sheet { height: 748pt; width: 100%; }
 .inv .head td { vertical-align: middle; }
-.inv .logo { width: 228pt; height: auto; }
+.inv .logo { width: 210pt; height: auto; }
 .inv .invoice-word {
     color: #3871C1;
     font-size: 28pt;
@@ -51,7 +51,7 @@ function invoice_styles(): string
 }
 .inv .hairline {
     border-top: 1.4pt solid #8d8d8d;
-    margin: 8pt 0 16pt;
+    margin: 8pt 0 14pt;
 }
 .inv .muted { color: #3a3a3a; font-size: 10pt; }
 .inv .client-name {
@@ -70,32 +70,45 @@ function invoice_styles(): string
 .inv .client-address { font-size: 10.5pt; line-height: 1.35; }
 .inv .inv-no { font-size: 12pt; font-weight: bold; text-align: right; }
 .inv .inv-date { font-size: 11pt; margin-top: 3pt; text-align: right; }
-.inv .items { margin-top: 16pt; width: 100%; }
+.inv .items { margin-top: 14pt; width: 100%; }
 .inv .items th {
     background: #3871C1;
     color: #ffffff;
     font-size: 9.5pt;
     font-weight: bold;
     letter-spacing: 0.4pt;
-    padding: 7pt 8pt;
+    padding: 6pt 7pt;
     text-align: left;
 }
 .inv .items td {
     background: #D7EBF9;
     border-bottom: 2pt solid #ffffff;
-    font-size: 10.5pt;
-    padding: 7pt 8pt;
+    font-size: 10pt;
+    padding: 6pt 7pt;
     vertical-align: middle;
 }
-.inv .c-no { text-align: center; width: 8%; }
-.inv .c-desc { width: 40%; }
-.inv .c-qty { text-align: center; width: 16%; }
-.inv .c-price, .inv .c-total { text-align: right; width: 18%; }
+.inv .c-no { text-align: center; width: 7%; }
+.inv .c-desc { width: 35%; }
+.inv .c-qty { text-align: center; white-space: nowrap; width: 13%; }
+.inv .c-price, .inv .c-total { text-align: right; white-space: nowrap; width: 22.5%; }
+.inv .fx {
+    color: #2c5ea8;
+    font-size: 7.5pt;
+    font-weight: normal;
+}
+.inv .fx-note {
+    color: #4b4b4b;
+    font-size: 8pt;
+    margin-top: 3pt;
+    text-align: right;
+}
 .inv .subtotal-label, .inv .subtotal-value {
     font-size: 11pt;
     padding: 8pt 8pt 0;
     text-align: right;
 }
+.inv .subtotal-value { white-space: nowrap; }
+.inv .subtotal-value .fx { font-size: 8.5pt; }
 .inv .badge {
     background: #3871C1;
     color: #ffffff;
@@ -113,19 +126,24 @@ function invoice_styles(): string
     width: 100%;
 }
 .inv .grand td { padding: 7pt 10pt; }
-.inv .bank { font-size: 11pt; line-height: 1.45; margin-top: 22pt; }
+.inv .grand .fx {
+    color: #d7ebf9;
+    font-size: 8.5pt;
+    font-weight: normal;
+}
+.inv .bank { font-size: 11pt; line-height: 1.45; margin-top: 16pt; }
 .inv .bank strong { font-weight: bold; }
 .inv .thanks-rule {
     border-top: 1.2pt solid #8d8d8d;
     margin: 0 0 10pt;
     width: 78pt;
 }
-.inv .thanks { font-size: 12pt; font-weight: bold; margin: 0 0 18pt; }
+.inv .thanks { font-size: 12pt; font-weight: bold; margin: 0 0 14pt; }
 .inv .terms-title { font-size: 11pt; font-weight: bold; margin: 0 0 4pt; }
 .inv .terms { font-size: 10pt; line-height: 1.45; width: 250pt; }
 .inv .signature { text-align: right; }
-.inv .signature img { width: 176pt; height: auto; }
-.inv .footer-rule { margin-top: 16pt; width: 100%; }
+.inv .signature img { width: 160pt; height: auto; }
+.inv .footer-rule { margin-top: 12pt; width: 100%; }
 .inv .footer-rule td { font-size: 0; height: 3.5pt; line-height: 0; padding: 0; }
 .inv .rule-gray { background: #b5b5b5; width: 72%; }
 .inv .rule-blue { background: #3871C1; width: 28%; }
@@ -141,6 +159,7 @@ function invoice_markup(array $invoice, bool $embedImages): string
     $logo = invoice_image_src('logo.png', $embedImages);
     $signature = invoice_image_src('signature.png', $embedImages);
     $items = $invoice['items'] ?? [];
+    $rate = invoice_qar_to_php_rate($invoice);
 
     ob_start();
     ?>
@@ -199,8 +218,8 @@ function invoice_markup(array $invoice, bool $embedImages): string
                                 <td class="c-no"><?= (int) $item['sort_order'] ?></td>
                                 <td class="c-desc"><?= e((string) $item['description']) ?></td>
                                 <td class="c-qty"><?= e(format_quantity($item['quantity'], (string) $item['unit'])) ?></td>
-                                <td class="c-price"><?= e(format_money($item['unit_price'])) ?></td>
-                                <td class="c-total"><?= e(format_money($item['line_total'])) ?></td>
+                                <td class="c-price"><?= money_with_qar($item['unit_price'], $rate) ?></td>
+                                <td class="c-total"><?= money_with_qar($item['line_total'], $rate) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -208,11 +227,14 @@ function invoice_markup(array $invoice, bool $embedImages): string
 
                 <table style="width:100%;">
                     <tr>
-                        <td style="width:58%;">&nbsp;</td>
-                        <td class="subtotal-label" style="width:20%;">Sub Total :</td>
-                        <td class="subtotal-value" style="width:22%;"><?= e(format_money($invoice['subtotal'])) ?></td>
+                        <td style="width:46%;">&nbsp;</td>
+                        <td class="subtotal-label" style="width:18%;">Sub Total :</td>
+                        <td class="subtotal-value" style="width:36%;"><?= money_with_qar($invoice['subtotal'], $rate) ?></td>
                     </tr>
                 </table>
+                <?php if ($rate !== null): ?>
+                    <div class="fx-note">Converted at 1 QAR = <?= e(format_rate($rate)) ?> PHP</div>
+                <?php endif; ?>
 
                 <table style="margin-top:8pt; width:100%;">
                     <tr>
@@ -227,7 +249,7 @@ function invoice_markup(array $invoice, bool $embedImages): string
                             <table class="grand">
                                 <tr>
                                     <td>GRAND TOTAL :</td>
-                                    <td style="text-align:right;"><?= e(format_money($invoice['grand_total'])) ?></td>
+                                    <td style="text-align:right; white-space:nowrap;"><?= money_with_qar($invoice['grand_total'], $rate) ?></td>
                                 </tr>
                             </table>
                         </td>
@@ -291,7 +313,7 @@ function invoice_pdf_html(array $invoice): string
 <head>
     <meta charset="utf-8">
     <style>
-        @page { size: A4 portrait; margin: 28pt 32pt 22pt 32pt; }
+        @page { size: A4 portrait; margin: 24pt 28pt 18pt 28pt; }
         body { margin: 0; }
         {$styles}
     </style>

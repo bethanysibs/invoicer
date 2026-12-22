@@ -99,6 +99,8 @@ foreach ($lines as $line) {
     }
 }
 
+$rate = $invoice ? invoice_qar_to_php_rate($invoice) : current_qar_to_php_rate($pdo);
+
 page_header($invoice ? 'Edit invoice ' . $invoice['invoice_number'] : 'New invoice');
 ?>
 <section class="panel">
@@ -168,7 +170,7 @@ page_header($invoice ? 'Edit invoice ' . $invoice['invoice_number'] : 'New invoi
                         <th>Description</th>
                         <th>Qty</th>
                         <th>Unit</th>
-                        <th>Price</th>
+                        <th>Price (PHP)</th>
                         <th>Total</th>
                         <th></th>
                     </tr>
@@ -184,8 +186,18 @@ page_header($invoice ? 'Edit invoice ' . $invoice['invoice_number'] : 'New invoi
                             <td><input name="description[]" maxlength="500" value="<?= e($line['description']) ?>" placeholder="Description"></td>
                             <td><input name="quantity[]" inputmode="decimal" value="<?= e($line['quantity']) ?>" placeholder="1"></td>
                             <td><input name="unit[]" maxlength="32" value="<?= e($line['unit']) ?>" placeholder="month"></td>
-                            <td><input name="price[]" inputmode="decimal" value="<?= e($line['unit_price']) ?>" placeholder="0.00"></td>
-                            <td class="num line-total"><?= e(format_money($lineTotal)) ?></td>
+                            <td>
+                                <input name="price[]" inputmode="decimal" value="<?= e($line['unit_price']) ?>" placeholder="0.00">
+                                <?php if ($rate !== null): ?>
+                                    <div class="fx-preview line-price-qar"><?= e(format_qar(convert_php_to_qar(is_numeric($line['unit_price']) ? $line['unit_price'] : 0, $rate))) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="num line-total">
+                                <div class="line-total-php"><?= e(format_money($lineTotal)) ?></div>
+                                <?php if ($rate !== null): ?>
+                                    <div class="fx-preview line-total-qar"><?= e(format_qar(convert_php_to_qar($lineTotal, $rate))) ?></div>
+                                <?php endif; ?>
+                            </td>
                             <td><button type="button" class="btn btn-quiet remove-line">Remove</button></td>
                         </tr>
                     <?php endforeach; ?>
@@ -197,7 +209,16 @@ page_header($invoice ? 'Edit invoice ' . $invoice['invoice_number'] : 'New invoi
             <button type="button" class="btn" id="add-line">Add line</button>
             <div class="totals-preview">
                 <div><span>Sub Total</span> <strong id="subtotal"><?= e(format_money($preview)) ?></strong></div>
+                <?php if ($rate !== null): ?>
+                    <div class="fx-preview" id="subtotal-qar"><?= e(format_qar(convert_php_to_qar($preview, $rate))) ?></div>
+                <?php endif; ?>
                 <div><span>Grand total</span> <strong id="grand"><?= e(format_money($preview)) ?></strong></div>
+                <?php if ($rate !== null): ?>
+                    <div class="fx-preview" id="grand-qar"><?= e(format_qar(convert_php_to_qar($preview, $rate))) ?></div>
+                    <div class="hint">1 QAR = <?= e(format_rate($rate)) ?> PHP. <a href="settings.php">Change rate</a></div>
+                <?php else: ?>
+                    <div class="hint">Set the QAR to PHP rate in <a href="settings.php">Settings</a> to show Qatari Riyal amounts.</div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -209,11 +230,16 @@ page_header($invoice ? 'Edit invoice ' . $invoice['invoice_number'] : 'New invoi
 </section>
 <script>
 const clients = <?= $clientJson ?: '[]' ?>;
+const rate = <?= $rate !== null ? json_encode($rate) : 'null' ?>;
 const clientSelect = document.getElementById('client_id');
 const linesBody = document.querySelector('#lines tbody');
 
 function money(amount) {
     return '₱' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function qar(amount) {
+    return 'QAR ' + (Math.round((amount / rate) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function recalc() {
@@ -222,12 +248,24 @@ function recalc() {
         const qty = parseFloat(row.querySelector('[name="quantity[]"]').value) || 0;
         const price = parseFloat(row.querySelector('[name="price[]"]').value) || 0;
         const total = Math.round(qty * price * 100) / 100;
-        row.querySelector('.line-total').textContent = money(total);
+        row.querySelector('.line-total-php').textContent = money(total);
+        const priceQar = row.querySelector('.line-price-qar');
+        const totalQar = row.querySelector('.line-total-qar');
+        if (rate && priceQar) {
+            priceQar.textContent = qar(price);
+        }
+        if (rate && totalQar) {
+            totalQar.textContent = qar(total);
+        }
         subtotal += total;
     });
     subtotal = Math.round(subtotal * 100) / 100;
     document.getElementById('subtotal').textContent = money(subtotal);
     document.getElementById('grand').textContent = money(subtotal);
+    if (rate) {
+        document.getElementById('subtotal-qar').textContent = qar(subtotal);
+        document.getElementById('grand-qar').textContent = qar(subtotal);
+    }
 }
 
 function bindRow(row) {

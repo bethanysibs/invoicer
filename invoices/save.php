@@ -61,6 +61,8 @@ if ($itemError !== null) {
 }
 
 $pdo = db();
+$rate = current_qar_to_php_rate($pdo);
+$rateValue = $rate !== null ? format_rate($rate) : null;
 
 try {
     $pdo->beginTransaction();
@@ -116,19 +118,19 @@ try {
     if ($invoiceId > 0) {
         $update = $pdo->prepare(
             'UPDATE invoices
-             SET invoice_number = ?, client_id = ?, invoice_date = ?, subtotal = ?, grand_total = ?
+             SET invoice_number = ?, client_id = ?, invoice_date = ?, subtotal = ?, grand_total = ?, qar_to_php_rate = ?
              WHERE id = ?'
         );
-        $update->execute([$invoiceNumber, $clientId, $invoiceDate, $subtotal, $subtotal, $invoiceId]);
+        $update->execute([$invoiceNumber, $clientId, $invoiceDate, $subtotal, $subtotal, $rateValue, $invoiceId]);
         $deleteItems = $pdo->prepare('DELETE FROM invoice_items WHERE invoice_id = ?');
         $deleteItems->execute([$invoiceId]);
         $savedId = $invoiceId;
     } else {
         $insert = $pdo->prepare(
-            'INSERT INTO invoices (invoice_number, client_id, invoice_date, subtotal, grand_total)
-             VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO invoices (invoice_number, client_id, invoice_date, subtotal, grand_total, qar_to_php_rate)
+             VALUES (?, ?, ?, ?, ?, ?)'
         );
-        $insert->execute([$invoiceNumber, $clientId, $invoiceDate, $subtotal, $subtotal]);
+        $insert->execute([$invoiceNumber, $clientId, $invoiceDate, $subtotal, $subtotal, $rateValue]);
         $savedId = (int) $pdo->lastInsertId();
     }
 

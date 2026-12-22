@@ -32,9 +32,10 @@ if ($source === null) {
 try {
     $pdo->beginTransaction();
     $number = next_invoice_number($pdo);
+    $rate = current_qar_to_php_rate($pdo);
     $insert = $pdo->prepare(
-        'INSERT INTO invoices (invoice_number, client_id, invoice_date, subtotal, grand_total)
-         VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO invoices (invoice_number, client_id, invoice_date, subtotal, grand_total, qar_to_php_rate)
+         VALUES (?, ?, ?, ?, ?, ?)'
     );
     $insert->execute([
         $number,
@@ -42,6 +43,7 @@ try {
         $source['invoice_date'],
         $source['subtotal'],
         $source['grand_total'],
+        $rate !== null ? format_rate($rate) : null,
     ]);
     $newId = (int) $pdo->lastInsertId();
 

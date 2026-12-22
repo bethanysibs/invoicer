@@ -17,6 +17,80 @@ function format_money(mixed $amount): string
     return '₱' . number_format((float) $amount, 2);
 }
 
+function format_qar(mixed $amount): string
+{
+    return 'QAR ' . number_format((float) $amount, 2);
+}
+
+function format_rate(mixed $rate): string
+{
+    $formatted = rtrim(rtrim(number_format((float) $rate, 8, '.', ''), '0'), '.');
+
+    return $formatted === '' ? '0' : $formatted;
+}
+
+function parse_qar_to_php_rate(mixed $value): ?float
+{
+    $raw = trim((string) $value);
+    if ($raw === '' || !is_numeric($raw)) {
+        return null;
+    }
+
+    $rate = round((float) $raw, 8);
+    if ($rate <= 1) {
+        return null;
+    }
+
+    return $rate;
+}
+
+function current_qar_to_php_rate(?PDO $pdo = null): ?float
+{
+    $pdo = $pdo ?? db();
+    $stmt = $pdo->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
+    $stmt->execute(['qar_to_php_rate']);
+    $value = $stmt->fetchColumn();
+    if ($value === false) {
+        return null;
+    }
+
+    return parse_qar_to_php_rate($value);
+}
+
+function save_qar_to_php_rate(PDO $pdo, float $rate): void
+{
+    $stmt = $pdo->prepare(
+        'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+    );
+    $stmt->execute(['qar_to_php_rate', format_rate($rate)]);
+}
+
+function invoice_qar_to_php_rate(array $invoice): ?float
+{
+    $stored = parse_qar_to_php_rate($invoice['qar_to_php_rate'] ?? null);
+    if ($stored !== null) {
+        return $stored;
+    }
+
+    return current_qar_to_php_rate();
+}
+
+function convert_php_to_qar(mixed $amount, float $rate): float
+{
+    return round((float) $amount / $rate, 2);
+}
+
+function money_with_qar(mixed $amount, ?float $rate): string
+{
+    $html = e(format_money($amount));
+    if ($rate !== null) {
+        $html .= ' <span class="fx">' . e(format_qar(convert_php_to_qar($amount, $rate))) . '</span>';
+    }
+
+    return $html;
+}
+
 function format_invoice_date(string $date): string
 {
     $ts = strtotime($date);
@@ -47,7 +121,7 @@ function fetch_invoice(PDO $pdo, int $id): ?array
 {
     $stmt = $pdo->prepare(
         'SELECT i.id, i.invoice_number, i.client_id, i.invoice_date, i.subtotal, i.grand_total,
-                i.created_at, i.updated_at,
+                i.qar_to_php_rate, i.created_at, i.updated_at,
                 c.name AS client_name, c.phone AS client_phone, c.email AS client_email,
                 c.address AS client_address
          FROM invoices i

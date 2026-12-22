@@ -20,7 +20,7 @@ page_header('Invoice ' . $invoice['invoice_number']);
     <div class="panel-head">
         <div>
             <h1>Invoice <?= e((string) $invoice['invoice_number']) ?></h1>
-            <p class="lead">This is the saved invoice. Download PDF creates the file from these details and does not change the record.</p>
+            <p class="lead">This is the saved invoice. Download PDF creates the file from these details and does not change the record.<?php if (invoice_qar_to_php_rate($invoice) === null): ?> Set the QAR to PHP rate in <a href="settings.php">Settings</a> to show Qatari Riyal amounts.<?php endif; ?></p>
         </div>
         <?php invoice_actions($id, false); ?>
     </div>

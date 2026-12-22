@@ -80,7 +80,7 @@ function page_header(string $title): void
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> · Bethany Sibala</title>
-    <link rel="stylesheet" href="../assets/css/app.css?v=3">
+    <link rel="stylesheet" href="../assets/css/app.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -89,6 +89,7 @@ function page_header(string $title): void
     </a>
     <nav class="top-nav">
         <a class="nav-link" href="index.php">Manage Invoices</a>
+        <a class="nav-link" href="settings.php">Settings</a>
         <a class="btn btn-primary" href="edit.php">New invoice</a>
     </nav>
 </header>

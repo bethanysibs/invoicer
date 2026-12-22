@@ -296,6 +296,38 @@ input:focus, select:focus, textarea:focus {
 .paper .inv .items th,
 .paper .inv .items td { overflow-wrap: anywhere; }
 
+.settings-panel { max-width: 640px; }
+
+.settings-form label {
+    color: #314253;
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rate-preview {
+    background: #f4f8fc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+}
+
+.fx-preview {
+    color: var(--blue-dark);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    margin-top: 4px;
+}
+
+.totals-preview .fx-preview { margin-top: 0; }
+
+.lines td:nth-child(4),
+.lines td:nth-child(5) { width: 140px; }
+
 @media (max-width: 800px) {
     .top, .panel-head, .form-actions, .save-row {
         align-items: stretch;
