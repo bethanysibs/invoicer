@@ -289,6 +289,33 @@ function invoice_number_taken(PDO $pdo, string $number, int $ignoreId = 0): bool
     return (bool) $stmt->fetch();
 }
 
+function unpaid_collection_summary(?PDO $pdo = null): array
+{
+    $pdo = $pdo ?? db();
+    $rows = $pdo->query(
+        "SELECT grand_total, qar_to_php_rate FROM invoices WHERE status = 'unpaid'"
+    )->fetchAll();
+
+    $php = 0.0;
+    $qar = 0.0;
+    $qarReady = $rows !== [];
+    foreach ($rows as $row) {
+        $php += (float) $row['grand_total'];
+        $rate = invoice_qar_to_php_rate($row);
+        if ($rate === null) {
+            $qarReady = false;
+            continue;
+        }
+        $qar += convert_php_to_qar($row['grand_total'], $rate);
+    }
+
+    return [
+        'count' => count($rows),
+        'php' => round($php, 2),
+        'qar' => $qarReady ? round($qar, 2) : null,
+    ];
+}
+
 function invoice_is_paid(array $invoice): bool
 {
     return (($invoice['status'] ?? 'unpaid') === 'paid');
