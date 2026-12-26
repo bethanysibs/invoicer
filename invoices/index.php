@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/includes/layout.php';
 
 $invoices = db()->query(
-    'SELECT i.id, i.invoice_number, i.invoice_date, i.grand_total, c.name AS client_name
+    'SELECT i.id, i.invoice_number, i.invoice_date, i.grand_total, i.status, i.paid_at, c.name AS client_name
      FROM invoices i
      INNER JOIN clients c ON c.id = i.client_id
      ORDER BY i.invoice_date DESC, i.id DESC'
@@ -34,6 +34,7 @@ page_header('Manage Invoices');
                         <th>Invoice no</th>
                         <th>Date</th>
                         <th>Client</th>
+                        <th>Status</th>
                         <th class="num">Grand total</th>
                         <th>Actions</th>
                     </tr>
@@ -46,8 +47,14 @@ page_header('Manage Invoices');
                             </td>
                             <td><?= e(format_invoice_date((string) $invoice['invoice_date'])) ?></td>
                             <td><?= e((string) $invoice['client_name']) ?></td>
+                            <td>
+                                <?= invoice_status_badge($invoice) ?>
+                                <?php if (invoice_is_paid($invoice) && !empty($invoice['paid_at'])): ?>
+                                    <div class="status-meta">Paid <?= e(format_invoice_date((string) $invoice['paid_at'])) ?></div>
+                                <?php endif; ?>
+                            </td>
                             <td class="num"><?= e(format_money($invoice['grand_total'])) ?></td>
-                            <td><?php invoice_actions((int) $invoice['id']); ?></td>
+                            <td><?php invoice_actions($invoice); ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

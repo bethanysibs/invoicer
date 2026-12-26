@@ -55,6 +55,27 @@ function ensure_schema(PDO $pdo): void
         $pdo->exec('ALTER TABLE invoices ADD COLUMN qar_to_php_rate DECIMAL(16,8) DEFAULT NULL AFTER grand_total');
     }
 
+    $paymentColumns = [
+        'status' => "ALTER TABLE invoices ADD COLUMN status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid' AFTER qar_to_php_rate",
+        'paid_at' => 'ALTER TABLE invoices ADD COLUMN paid_at DATE DEFAULT NULL AFTER status',
+        'receipt_filename' => 'ALTER TABLE invoices ADD COLUMN receipt_filename VARCHAR(255) DEFAULT NULL AFTER paid_at',
+        'receipt_original_name' => 'ALTER TABLE invoices ADD COLUMN receipt_original_name VARCHAR(255) DEFAULT NULL AFTER receipt_filename',
+        'unpaid_reason' => 'ALTER TABLE invoices ADD COLUMN unpaid_reason TEXT DEFAULT NULL AFTER receipt_original_name',
+        'unpaid_at' => 'ALTER TABLE invoices ADD COLUMN unpaid_at DATETIME DEFAULT NULL AFTER unpaid_reason',
+    ];
+    foreach ($paymentColumns as $column => $sql) {
+        $exists = $pdo->query("SHOW COLUMNS FROM invoices LIKE " . $pdo->quote($column))->fetch();
+        if (!$exists) {
+            $pdo->exec($sql);
+        }
+    }
+
+    $receiptsDir = dirname(__DIR__) . '/storage/receipts';
+    if (!is_dir($receiptsDir)) {
+        mkdir($receiptsDir, 0777, true);
+    }
+    @chmod($receiptsDir, 0777);
+
     $oldSetting = $pdo->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
     $oldSetting->execute(['php_to_qar_rate']);
     $oldRate = $oldSetting->fetchColumn();

@@ -26,6 +26,10 @@ if ($isEdit) {
         page_footer();
         exit;
     }
+    if (invoice_is_paid($invoice)) {
+        flash('error', 'Invoice ' . $invoice['invoice_number'] . ' is marked paid and cannot be edited. Mark it unpaid first.');
+        redirect_to('view.php?id=' . $id);
+    }
 }
 
 [$error, $old] = take_form_state();
@@ -112,7 +116,7 @@ page_header($invoice ? 'Edit invoice ' . $invoice['invoice_number'] : 'New invoi
                 : 'Save the invoice first. You can download its PDF from the list after it is stored.' ?></p>
         </div>
         <?php if ($invoice): ?>
-            <?php invoice_actions($id, true); ?>
+            <?php invoice_actions($invoice, true); ?>
         <?php endif; ?>
     </div>
 

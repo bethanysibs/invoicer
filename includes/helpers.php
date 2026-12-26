@@ -121,7 +121,8 @@ function fetch_invoice(PDO $pdo, int $id): ?array
 {
     $stmt = $pdo->prepare(
         'SELECT i.id, i.invoice_number, i.client_id, i.invoice_date, i.subtotal, i.grand_total,
-                i.qar_to_php_rate, i.created_at, i.updated_at,
+                i.qar_to_php_rate, i.status, i.paid_at, i.receipt_filename, i.receipt_original_name,
+                i.unpaid_reason, i.unpaid_at, i.created_at, i.updated_at,
                 c.name AS client_name, c.phone AS client_phone, c.email AS client_email,
                 c.address AS client_address
          FROM invoices i
@@ -286,4 +287,175 @@ function invoice_number_taken(PDO $pdo, string $number, int $ignoreId = 0): bool
     $stmt->execute([$number, $ignoreId]);
 
     return (bool) $stmt->fetch();
+}
+
+function invoice_is_paid(array $invoice): bool
+{
+    return (($invoice['status'] ?? 'unpaid') === 'paid');
+}
+
+function invoice_status_badge(array $invoice): string
+{
+    if (invoice_is_paid($invoice)) {
+        return '<span class="badge badge-paid">Paid</span>';
+    }
+
+    return '<span class="badge badge-unpaid">Unpaid</span>';
+}
+
+function invoice_has_receipt(array $invoice): bool
+{
+    return receipt_absolute_path($invoice['receipt_filename'] ?? null) !== null;
+}
+
+function receipts_dir(): string
+{
+    return dirname(__DIR__) . '/storage/receipts';
+}
+
+function receipt_absolute_path(?string $filename): ?string
+{
+    $filename = trim((string) $filename);
+    if ($filename === '' || basename($filename) !== $filename) {
+        return null;
+    }
+    if (!preg_match('/^[A-Za-z0-9._-]+$/', $filename)) {
+        return null;
+    }
+
+    $path = receipts_dir() . '/' . $filename;
+
+    return is_file($path) ? $path : null;
+}
+
+function delete_invoice_receipt(?string $filename): void
+{
+    $path = receipt_absolute_path($filename);
+    if ($path !== null) {
+        unlink($path);
+    }
+}
+
+function receipt_mime_map(): array
+{
+    return [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+        'application/pdf' => 'pdf',
+    ];
+}
+
+function store_invoice_receipt(array $file, int $invoiceId): array
+{
+    $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($error === UPLOAD_ERR_NO_FILE) {
+        return [null, null, null];
+    }
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        return [null, null, 'The receipt file is too large. Use a file up to ' . receipt_max_label() . '.'];
+    }
+    if ($error !== UPLOAD_ERR_OK) {
+        return [null, null, 'The receipt could not be uploaded. Please try again.'];
+    }
+
+    $tmp = (string) ($file['tmp_name'] ?? '');
+    $size = (int) ($file['size'] ?? 0);
+    if ($tmp === '' || !is_uploaded_file($tmp)) {
+        return [null, null, 'The receipt could not be uploaded. Please try again.'];
+    }
+    if ($size < 1 || $size > receipt_max_bytes()) {
+        return [null, null, 'The receipt file is too large. Use a file up to ' . receipt_max_label() . '.'];
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string) $finfo->file($tmp);
+    $map = receipt_mime_map();
+    if (!isset($map[$mime])) {
+        return [null, null, 'Upload a receipt as a JPG, PNG, WEBP, GIF, or PDF file.'];
+    }
+
+    $dir = receipts_dir();
+    if (!is_dir($dir) && !mkdir($dir, 0777, true) && !is_dir($dir)) {
+        return [null, null, 'Receipt storage is not available.'];
+    }
+    @chmod($dir, 0777);
+
+    $filename = 'inv' . $invoiceId . '-' . bin2hex(random_bytes(8)) . '.' . $map[$mime];
+    $destination = $dir . '/' . $filename;
+    if (!move_uploaded_file($tmp, $destination)) {
+        return [null, null, 'The receipt could not be saved. Please try again.'];
+    }
+
+    $original = trim((string) ($file['name'] ?? ''));
+    $original = $original !== '' ? mb_substr($original, 0, 255) : $filename;
+
+    return [$filename, $original, null];
+}
+
+function receipt_content_type(string $path): string
+{
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string) $finfo->file($path);
+    $map = receipt_mime_map();
+
+    return isset($map[$mime]) ? $mime : 'application/octet-stream';
+}
+
+function php_size_to_bytes(string $value): int
+{
+    $value = trim($value);
+    if ($value === '') {
+        return 0;
+    }
+
+    $unit = strtolower(substr($value, -1));
+    $number = (float) $value;
+    if ($unit === 'g') {
+        $number *= 1024;
+        $unit = 'm';
+    }
+    if ($unit === 'm') {
+        $number *= 1024;
+        $unit = 'k';
+    }
+    if ($unit === 'k') {
+        $number *= 1024;
+    }
+
+    return (int) $number;
+}
+
+function receipt_max_bytes(): int
+{
+    $appMax = 8 * 1024 * 1024;
+    $uploadMax = php_size_to_bytes((string) ini_get('upload_max_filesize'));
+    $postMax = php_size_to_bytes((string) ini_get('post_max_size'));
+    $limits = [$appMax];
+    if ($uploadMax > 0) {
+        $limits[] = $uploadMax;
+    }
+    if ($postMax > 0) {
+        $limits[] = $postMax;
+    }
+
+    return min($limits);
+}
+
+function receipt_max_label(): string
+{
+    $bytes = receipt_max_bytes();
+    if ($bytes >= 1024 * 1024 && $bytes % (1024 * 1024) === 0) {
+        return ((int) ($bytes / (1024 * 1024))) . ' MB';
+    }
+
+    return max(1, (int) round($bytes / 1024)) . ' KB';
+}
+
+function payment_return_url(int $invoiceId): string
+{
+    $return = (string) ($_POST['return'] ?? 'view');
+
+    return $return === 'index' ? 'index.php' : 'view.php?id=' . $invoiceId;
 }

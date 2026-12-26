@@ -80,7 +80,7 @@ function page_header(string $title): void
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> · Bethany Sibala</title>
-    <link rel="stylesheet" href="../assets/css/app.css?v=4">
+    <link rel="stylesheet" href="../assets/css/app.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -102,21 +102,87 @@ function page_header(string $title): void
 
 function page_footer(): void
 {
+    $today = date('Y-m-d');
     ?>
 </main>
+<div class="modal-backdrop" id="paid-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="paid-modal-title">
+        <h2 id="paid-modal-title">Mark invoice as paid</h2>
+        <p class="lead" id="paid-modal-lead">Record the payment date and upload the receipt if you have one.</p>
+        <form method="post" action="mark-paid.php" enctype="multipart/form-data" id="paid-form">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" id="paid-invoice-id" value="">
+            <input type="hidden" name="return" id="paid-return" value="view">
+            <label>
+                Payment date
+                <input type="date" name="paid_at" id="paid-at" required max="<?= e($today) ?>" value="<?= e($today) ?>">
+            </label>
+            <label>
+                Payment receipt
+                <input type="file" name="receipt" id="paid-receipt" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,image/jpeg,image/png,image/webp,image/gif,application/pdf">
+            </label>
+            <p class="hint">Optional. Upload a photo or PDF of the receipt, up to <?= e(receipt_max_label()) ?>.</p>
+            <div class="modal-actions">
+                <button class="btn btn-primary" type="submit">Mark as paid</button>
+                <button class="btn" type="button" data-close-modal>Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal-backdrop" id="unpaid-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unpaid-modal-title">
+        <h2 id="unpaid-modal-title">Mark invoice as unpaid</h2>
+        <p class="lead" id="unpaid-modal-lead">This unlocks the invoice so it can be edited again.</p>
+        <form method="post" action="mark-unpaid.php" id="unpaid-form">
+            <?= csrf_field() ?>
+            <input type="hidden" name="id" id="unpaid-invoice-id" value="">
+            <input type="hidden" name="return" id="unpaid-return" value="view">
+            <label>
+                Reason
+                <textarea name="unpaid_reason" id="unpaid-reason" required maxlength="1000" rows="4" placeholder="Why is this invoice being marked unpaid?"></textarea>
+            </label>
+            <p class="hint">A reason is required before the invoice can be marked unpaid.</p>
+            <div class="modal-actions">
+                <button class="btn btn-primary" type="submit">Mark as unpaid</button>
+                <button class="btn" type="button" data-close-modal>Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="../assets/js/payments.js?v=1"></script>
 </body>
 </html>
     <?php
 }
 
-function invoice_actions(int $id, bool $includeView = true): void
+function invoice_actions(array $invoice, bool $includeView = true): void
 {
+    $id = (int) $invoice['id'];
+    $isPaid = invoice_is_paid($invoice);
+    $number = (string) ($invoice['invoice_number'] ?? '');
     ?>
     <div class="actions">
         <?php if ($includeView): ?>
             <a class="btn" href="view.php?id=<?= $id ?>">View</a>
         <?php endif; ?>
-        <a class="btn" href="edit.php?id=<?= $id ?>">Edit</a>
+        <?php if ($isPaid): ?>
+            <button
+                type="button"
+                class="btn"
+                data-open-unpaid
+                data-id="<?= $id ?>"
+                data-number="<?= e($number) ?>"
+            >Mark unpaid</button>
+        <?php else: ?>
+            <a class="btn" href="edit.php?id=<?= $id ?>">Edit</a>
+            <button
+                type="button"
+                class="btn"
+                data-open-paid
+                data-id="<?= $id ?>"
+                data-number="<?= e($number) ?>"
+            >Mark paid</button>
+        <?php endif; ?>
         <a class="btn btn-primary" href="generate-pdf.php?id=<?= $id ?>">Download PDF</a>
         <form method="post" action="duplicate.php" onsubmit="return confirm('Create a new invoice using this one as a template?');">
             <?= csrf_field() ?>
@@ -124,6 +190,64 @@ function invoice_actions(int $id, bool $includeView = true): void
             <button class="btn" type="submit">Duplicate</button>
         </form>
     </div>
+    <?php
+}
+
+function invoice_payment_panel(array $invoice): void
+{
+    $isPaid = invoice_is_paid($invoice);
+    $hasReceipt = invoice_has_receipt($invoice);
+    ?>
+    <section class="panel payment-panel">
+        <div class="payment-head">
+            <div>
+                <h2>Payment</h2>
+                <p class="lead">
+                    <?php if ($isPaid): ?>
+                        This invoice is marked paid and cannot be edited until it is marked unpaid.
+                    <?php else: ?>
+                        This invoice is unpaid and can still be edited.
+                    <?php endif; ?>
+                </p>
+            </div>
+            <?= invoice_status_badge($invoice) ?>
+        </div>
+        <dl class="payment-meta">
+            <?php if ($isPaid && !empty($invoice['paid_at'])): ?>
+                <div>
+                    <dt>Paid on</dt>
+                    <dd><?= e(format_invoice_date((string) $invoice['paid_at'])) ?></dd>
+                </div>
+            <?php endif; ?>
+            <?php if ($hasReceipt): ?>
+                <div>
+                    <dt>Receipt</dt>
+                    <dd>
+                        <a href="receipt.php?id=<?= (int) $invoice['id'] ?>" target="_blank" rel="noopener">
+                            <?= e((string) ($invoice['receipt_original_name'] ?: 'View receipt')) ?>
+                        </a>
+                    </dd>
+                </div>
+            <?php elseif ($isPaid): ?>
+                <div>
+                    <dt>Receipt</dt>
+                    <dd>No receipt uploaded</dd>
+                </div>
+            <?php endif; ?>
+            <?php if (!$isPaid && !empty($invoice['unpaid_reason'])): ?>
+                <div>
+                    <dt>Unpaid reason</dt>
+                    <dd><?= e_multiline((string) $invoice['unpaid_reason']) ?></dd>
+                </div>
+            <?php endif; ?>
+            <?php if (!$isPaid && !empty($invoice['paid_at'])): ?>
+                <div>
+                    <dt>Previous payment</dt>
+                    <dd><?= e(format_invoice_date((string) $invoice['paid_at'])) ?></dd>
+                </div>
+            <?php endif; ?>
+        </dl>
+    </section>
     <?php
 }
 

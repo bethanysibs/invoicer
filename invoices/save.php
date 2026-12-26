@@ -68,15 +68,21 @@ try {
     $pdo->beginTransaction();
 
     if ($invoiceId > 0) {
-        $existing = $pdo->prepare('SELECT id FROM invoices WHERE id = ? FOR UPDATE');
+        $existing = $pdo->prepare('SELECT id, status, invoice_number FROM invoices WHERE id = ? FOR UPDATE');
         $existing->execute([$invoiceId]);
-        if (!$existing->fetch()) {
+        $existingInvoice = $existing->fetch();
+        if (!$existingInvoice) {
             $pdo->rollBack();
             http_response_code(404);
             page_header('Invoice not found');
             echo '<section class="panel"><h1>Invoice not found</h1><p>That invoice no longer exists, so nothing was saved.</p><p><a class="btn" href="index.php">Back to invoices</a></p></section>';
             page_footer();
             exit;
+        }
+        if (($existingInvoice['status'] ?? '') === 'paid') {
+            $pdo->rollBack();
+            flash('error', 'Invoice ' . $existingInvoice['invoice_number'] . ' is marked paid and cannot be edited. Mark it unpaid first.');
+            redirect_to('view.php?id=' . $invoiceId);
         }
     }
 

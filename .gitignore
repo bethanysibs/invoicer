@@ -1,6 +1,8 @@
 /vendor/
 /storage/tmp/
 /storage/fonts/
+/storage/receipts/*
+!/storage/receipts/.htaccess
 /assets/img/signature.png
 .env
 .DS_Store
