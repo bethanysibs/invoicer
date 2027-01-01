@@ -73,7 +73,6 @@ function redirect_to(string $path): void
 function page_header(string $title): void
 {
     $flash = flash();
-    $unpaid = unpaid_collection_summary();
     ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -84,21 +83,13 @@ function page_header(string $title): void
     <link rel="icon" href="../favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/img/favicon-32.png">
     <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
-    <link rel="stylesheet" href="../assets/css/app.css?v=8">
+    <link rel="stylesheet" href="../assets/css/app.css?v=9">
 </head>
 <body>
 <header class="top">
     <a class="brand" href="index.php">
         <img src="../assets/img/logo.png" alt="Bethany Sibala Web Developer">
     </a>
-    <div class="collect" title="Total unpaid invoice amount still to be collected">
-        <span class="collect-label">To collect</span>
-        <strong class="collect-amount"><?= e(format_money($unpaid['php'])) ?></strong>
-        <?php if ($unpaid['qar'] !== null): ?>
-            <span class="collect-qar"><?= e(format_qar($unpaid['qar'])) ?></span>
-        <?php endif; ?>
-        <span class="collect-count"><?= (int) $unpaid['count'] ?> unpaid</span>
-    </div>
     <nav class="top-nav">
         <a class="nav-link" href="index.php">Manage Invoices</a>
         <a class="nav-link" href="settings.php">Settings</a>
